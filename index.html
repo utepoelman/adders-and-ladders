@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adders & Ladders</title>
+    <style>
+        body { font-family: 'Arial', sans-serif; background-color: #d1d5db; display: flex; justify-content: center; align-items: flex-start; padding: 40px; margin: 0; }
+        .container { 
+            display: flex; 
+            background: #e5e7eb; 
+            padding: 20px; 
+            border-radius: 10px; 
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2); 
+            gap: 30px; 
+            border: 2px solid #999;
+            align-items: flex-start;
+        }
+        
+        #board-container { 
+            position: relative; 
+            width: 600px; 
+            height: 600px; 
+            background: #fff; 
+            border: 6px solid #333; 
+            box-sizing: content-box; 
+            overflow: hidden; 
+            line-height: 0; 
+        }
+        
+        canvas { 
+            display: block; 
+            width: 600px; 
+            height: 600px;
+        }
+        
+        #victory-screen { 
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(255, 255, 255, 0.98); border: 5px solid #10b981; padding: 40px;
+            text-align: center; border-radius: 15px; display: none; z-index: 10;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5); min-width: 300px;
+        }
+
+        #winnerText { 
+            color: #10b981; margin: 0 0 10px 0; font-size: 2.5em; 
+            line-height: 1.1; text-transform: uppercase; word-wrap: break-word;
+        }
+
+        .sidebar { width: 320px; display: flex; flex-direction: column; }
+        .setup-box, .game-box { background: #f3f4f6; padding: 20px; border-radius: 8px; border: 1px solid #ccc; }
+        .turn-badge { display: flex; align-items: center; justify-content: center; gap: 10px; background: #fff; padding: 10px; border-radius: 5px; border: 2px solid #333; margin-bottom: 15px; font-weight: bold; }
+        h2 { margin-top: 0; color: #1f2937; border-bottom: 2px solid #333; padding-bottom: 10px; font-size: 1.4em; line-height: 1.2; }
+        
+        .status-msg { min-height: 90px; margin: 10px 0; font-weight: bold; color: #b91c1c; font-size: 1.1em; text-align: center; line-height: 1.5; }
+        
+        .dice-area { display: flex; justify-content: center; gap: 15px; margin: 15px 0; }
+        .die { width: 60px; height: 60px; background: white; border: 2px solid #333; border-radius: 10px; 
+               display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: bold; box-shadow: 2px 2px 5px rgba(0,0,0,0.1); }
+        button { width: 100%; padding: 12px; margin: 5px 0; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; font-size: 16px; transition: 0.2s; }
+        .btn-roll { background: #3b82f6; color: white; }
+        .action-row { display: flex; gap: 10px; }
+        .btn-action { background: #10b981; color: white; flex: 1; }
+        .btn-action:disabled { background: #9ca3af; cursor: not-allowed; }
+        .name-input { width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        .player-info { margin-top: 15px; border-top: 1px solid #ccc; padding-top: 10px; }
+        .player-row { display: flex; align-items: center; gap: 10px; margin-bottom: 5px; padding: 5px; border-radius: 4px; }
+        .active-turn-row { background: #fef08a; border: 1px solid #eab308; }
+        .token-sm { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #000; }
+
+        /* Styles for How To Play Modal */
+        .rules-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.6); z-index: 100;
+            display: none; justify-content: center; align-items: center;
+        }
+        .rules-content {
+            background: white; padding: 30px; border-radius: 12px;
+            max-width: 500px; width: 90%; border: 4px solid #333;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            /* Added scroll handling for legal text */
+            max-height: 85vh;
+            overflow-y: auto;
+        }
+        .rules-content h3 { margin-top: 0; color: #10b981; font-size: 1.5em; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+        .rules-content p { line-height: 1.6; color: #374151; }
+        .adder-note { background: #fef3c7; padding: 10px; border-left: 4px solid #f59e0b; font-style: italic; margin: 15px 0; font-size: 0.9em; }
+        
+        /* New Styles for Terms of Use */
+        .terms-section { margin-top: 20px; border-top: 1px solid #ddd; padding-top: 10px; font-size: 0.85em; color: #4b5563; background: #f9fafb; padding: 15px; border-radius: 8px;}
+        .terms-section h4 { margin: 0 0 10px 0; color: #1f2937; font-size: 1.1em; }
+        .terms-section ol { padding-left: 20px; margin: 0; }
+        .terms-section li { margin-bottom: 8px; }
+        .terms-section ul { margin-top: 5px; padding-left: 20px; list-style-type: disc; }
+
+        .close-btn { background: #ef4444; margin-top: 20px; }
+        .close-btn:hover { background: #dc2626; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="board-container">
+        <canvas id="gameBoard" width="600" height="600"></canvas>
+        <div id="victory-screen">
+            <h1 id="winnerText"></h1>
+            <p style="font-size: 1.2em; margin-bottom: 20px; color: #374151;">CONGRATULATIONS!</p>
+            <button class="btn-roll" onclick="location.reload()">Play Again</button>
+        </div>
+    </div>
+
+    <div class="sidebar">
+        <h2>Adders & Ladders</h2>
+        <div id="setup-view" class="setup-box">
+            <p>Number of Players:</p>
+            <select id="playerCount" onchange="generateNameInputs()" style="width:100%; padding:10px; margin-bottom:15px;">
+                <option value="1">1 Player vs CPU</option>
+                <option value="2">2 Players</option>
+                <option value="3">3 Players</option>
+                <option value="4">4 Players</option>
+            </select>
+            <div id="nameInputs"></div>
+            <button class="btn-roll" onclick="initGame()">Start Game</button>
+            <button onclick="toggleRules(true)" style="background:#6b7280; color:white; margin-top:10px;">How to Play</button>
+        </div>
+
+        <div id="game-view" class="game-box" style="display:none;">
+            <div id="turnIndicator" class="turn-badge">
+                <div id="activeColor" class="token-sm"></div>
+                <span id="activeName"></span>
+            </div>
+            <div id="status" class="status-msg">Welcome!</div>
+            <div class="dice-area">
+                <div id="die1" class="die">?</div>
+                <div id="die2" class="die">?</div>
+            </div>
+            <button id="rollBtn" class="btn-roll" onclick="rollDice()">Roll Dice</button>
+            <div class="action-row">
+                <button id="addBtn" class="btn-action" onclick="playerMove('add')" disabled>Plus (+)</button>
+                <button id="multBtn" class="btn-action" onclick="playerMove('mult')" disabled>Times (×)</button>
+            </div>
+            <div class="player-info" id="playerList"></div>
+            <button onclick="location.reload()" style="margin-top:20px; background:#6b7280; color:white; font-size:12px;">Reset Game</button>
+        </div>
+    </div>
+</div>
+
+<div id="rulesModal" class="rules-overlay">
+    <div class="rules-content">
+        <h3>How to Play</h3>
+        <p><strong>1. Roll:</strong> You roll two dice. Each can show numbers from -3 to +3.</p>
+        <p><strong>2. Choose:</strong> Decide whether to <strong>ADD (+)</strong> or <strong>MULTIPLY (×)</strong> your two numbers. Choose wisely to move forward or avoid traps!</p>
+        <p><strong>3. Move:</strong> Move that many steps. If you land on a Ladder, you climb up. If you land on a Snake, you slide down.</p>
+        
+        <div class="adder-note">
+            <strong>Why "Adders"?</strong><br>
+            An "Adder" is a venomous snake commonly found in the wild. But in this game, <em>you</em> are also an Adder when you choose to sum up your numbers! Watch out for the snakes, but use your math to climb the ladders.
+        </div>
+        
+        <p><strong>Winning:</strong> The first player to reach square 100 wins!</p>
+
+        <div class="terms-section">
+            <h4>Game Terms of Use</h4>
+            <ol>
+                <li><strong>Ownership and Copyright:</strong> This game, including all code, assets, artwork, and sound, is the intellectual property of Ute Poelman. All rights are reserved.</li>
+                <li><strong>License to Use:</strong> Subject to these terms, the author grants you a personal, non-exclusive, non-transferable license to access and play the game for your own private, non-commercial entertainment. Educational use is explicitly permitted: Teachers, schools, and educational institutions may use this game in classroom settings and share it with students for teaching purposes at no cost.</li>
+                <li><strong>Restrictions:</strong> You are strictly prohibited from:
+                    <ul>
+                        <li>Modifying the source code, assets, or logic of this game</li>
+                        <li>Redistributing or "mirroring" the game files on other websites without express written permission</li>
+                        <li>Selling or commercialising the game or any derivative works based upon it</li>
+                        <li>Removing any copyright notices or branding from the source code or game interface</li>
+                    </ul>
+                </li>
+                <li><strong>Disclaimer:</strong> The game is provided "as is," without warranty of any kind. The author is not liable for any damages arising from the use of this software.</li>
+            </ol>
+        </div>
+
+        <button class="btn-roll close-btn" onclick="toggleRules(false)">Got it!</button>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameBoard');
+    const ctx = canvas.getContext('2d');
+    let players = [];
+    let currentPlayer = 0;
+    let currentRoll = [0, 0];
+    let animationFrame;
+    let pulseScale = 1;
+    let pulseGrowing = true;
+    let gameStarted = false;
+
+    const colors = ['#3b82f6', '#ef4444', '#10b981', '#f59e0b'];
+    const jumps = { 3: 18, 14: 65, 25: 45, 31: 49, 41: 79, 73: 88, 78: 97, 21: 7, 29: 12, 43: 23, 46: 15, 56: 38, 66: 33, 86: 54, 94: 87, 99: 63 };
+    const snakeCurves = {};
+
+    function toggleRules(show) {
+        document.getElementById('rulesModal').style.display = show ? 'flex' : 'none';
+    }
+
+    function generateNameInputs() {
+        const count = parseInt(document.getElementById('playerCount').value);
+        const container = document.getElementById('nameInputs');
+        container.innerHTML = "";
+        for(let i=0; i<count; i++) {
+            const input = document.createElement('input');
+            input.type = "text";
+            input.placeholder = `Player ${i+1} Name`;
+            input.className = "name-input";
+            input.id = `pName${i}`;
+            container.appendChild(input);
+        }
+    }
+
+    function getCellCoords(num) {
+        let row = Math.floor((num - 1) / 10);
+        let col = (num - 1) % 10;
+        if (row % 2 !== 0) col = 9 - col;
+        return { x: col * 60 + 30, y: 600 - (row * 60 + 30) };
+    }
+
+    function initJumpAssets() {
+        for (let [start, end] of Object.entries(jumps)) {
+            if (parseInt(end) < parseInt(start)) {
+                const s = getCellCoords(parseInt(start));
+                const e = getCellCoords(parseInt(end));
+                snakeCurves[start] = {
+                    cpX: (s.x + e.x) / 2 + (Math.random() > 0.5 ? 45 : -45),
+                    cpY: (s.y + e.y) / 2 + (Math.random() > 0.5 ? 45 : -45)
+                };
+            }
+        }
+    }
+
+    function drawLadder(s, e) {
+        const dx = e.x - s.x;
+        const dy = e.y - s.y;
+        const angle = Math.atan2(dy, dx);
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        const width = 12;
+        ctx.save();
+        ctx.strokeStyle = "rgba(34, 197, 94, 0.6)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(s.x + Math.cos(angle + Math.PI/2) * width, s.y + Math.sin(angle + Math.PI/2) * width);
+        ctx.lineTo(e.x + Math.cos(angle + Math.PI/2) * width, e.y + Math.sin(angle + Math.PI/2) * width);
+        ctx.moveTo(s.x + Math.cos(angle - Math.PI/2) * width, s.y + Math.sin(angle - Math.PI/2) * width);
+        ctx.lineTo(e.x + Math.cos(angle - Math.PI/2) * width, e.y + Math.sin(angle - Math.PI/2) * width);
+        ctx.stroke();
+        const rungSpacing = 25;
+        const rungsCount = Math.floor(dist / rungSpacing);
+        for(let i=1; i <= rungsCount; i++) {
+            const ratio = i / (rungsCount + 1);
+            const px = s.x + dx * ratio;
+            const py = s.y + dy * ratio;
+            ctx.beginPath();
+            ctx.moveTo(px + Math.cos(angle + Math.PI/2) * width, py + Math.sin(angle + Math.PI/2) * width);
+            ctx.lineTo(px + Math.cos(angle - Math.PI/2) * width, py + Math.sin(angle - Math.PI/2) * width);
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    function drawSnake(startKey, s, e) {
+        const curve = snakeCurves[startKey];
+        if (!curve) return;
+        ctx.save();
+        ctx.strokeStyle = "rgba(239, 68, 68, 0.5)";
+        ctx.lineWidth = 6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y);
+        ctx.quadraticCurveTo(curve.cpX, curve.cpY, e.x, e.y);
+        ctx.stroke();
+        const angle = Math.atan2(e.y - curve.cpY, e.x - curve.cpX);
+        ctx.fillStyle = "rgba(239, 68, 68, 0.7)";
+        ctx.beginPath();
+        ctx.moveTo(e.x, e.y);
+        ctx.lineTo(e.x - 12 * Math.cos(angle - 0.5), e.y - 12 * Math.sin(angle - 0.5));
+        ctx.lineTo(e.x - 12 * Math.cos(angle + 0.5), e.y - 12 * Math.sin(angle + 0.5));
+        ctx.fill();
+        ctx.restore();
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, 600, 600);
+        if (pulseGrowing) { pulseScale += 0.008; if (pulseScale >= 1.2) pulseGrowing = false; } 
+        else { pulseScale -= 0.008; if (pulseScale <= 0.9) pulseGrowing = true; }
+
+        for (let i = 1; i <= 100; i++) {
+            const {x, y} = getCellCoords(i);
+            const hue = Math.floor((i - 1) * (360 / 100));
+            ctx.fillStyle = `hsl(${hue}, 75%, 90%)`;
+            ctx.fillRect(x - 30, y - 30, 60, 60);
+            ctx.strokeStyle = "#ccc"; ctx.lineWidth = 1; ctx.strokeRect(x - 30, y - 30, 60, 60); 
+            ctx.fillStyle = "#333"; ctx.font = "bold 14px Arial"; ctx.fillText(i, x - 25, y - 10);
+        }
+
+        for (let [start, end] of Object.entries(jumps)) {
+            const s = getCellCoords(parseInt(start)); const e = getCellCoords(parseInt(end));
+            if (parseInt(end) > parseInt(start)) drawLadder(s, e);
+            else drawSnake(start, s, e);
+        }
+
+        if (gameStarted) {
+            const squareGroups = {};
+            players.forEach((p, i) => { if (!squareGroups[p.pos]) squareGroups[p.pos] = []; squareGroups[p.pos].push(i); });
+            players.forEach((p, i) => {
+                const {x, y} = getCellCoords(p.pos);
+                const isCurrent = i === currentPlayer;
+                const size = isCurrent ? 15 * pulseScale : 15;
+                const sharing = squareGroups[p.pos];
+                let offsetX = 0, offsetY = 0;
+                if (sharing.length > 1) {
+                    const idxInGroup = sharing.indexOf(i);
+                    offsetX = (idxInGroup % 2 === 0 ? -1 : 1) * 10;
+                    offsetY = (idxInGroup < 2 ? -1 : 1) * 10;
+                }
+                ctx.save();
+                ctx.shadowBlur = isCurrent ? 12 : 5; ctx.shadowColor = "rgba(0,0,0,0.4)"; 
+                ctx.fillStyle = colors[i]; ctx.beginPath(); ctx.arc(x + offsetX, y + offsetY, size, 0, Math.PI * 2); 
+                ctx.fill(); ctx.strokeStyle = "white"; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+            });
+        }
+        animationFrame = requestAnimationFrame(draw);
+    }
+
+    function initGame() {
+        const count = parseInt(document.getElementById('playerCount').value);
+        players = [];
+        for (let i = 0; i < count; i++) {
+            let name = document.getElementById(`pName${i}`).value.trim();
+            players.push({ pos: 1, isCpu: false, name: name || `Player ${i+1}` });
+        }
+        if (count === 1) players.push({ pos: 1, isCpu: true, name: "Computer" });
+        gameStarted = true;
+        document.getElementById('setup-view').style.display = 'none';
+        document.getElementById('game-view').style.display = 'block';
+        updateUI();
+    }
+
+    function updateUI() {
+        const activePlayer = players[currentPlayer];
+        document.getElementById('activeName').innerText = activePlayer.name;
+        document.getElementById('activeColor').style.backgroundColor = colors[currentPlayer];
+        const list = document.getElementById('playerList');
+        list.innerHTML = "";
+        players.forEach((p, i) => {
+            const row = document.createElement('div');
+            row.className = `player-row ${i === currentPlayer ? 'active-turn-row' : ''}`;
+            row.innerHTML = `<div class="token-sm" style="background:${colors[i]}"></div> 
+                             <span>${p.name}: <strong>Square ${p.pos}</strong></span>`;
+            list.appendChild(row);
+        });
+    }
+
+    async function rollDice() {
+        document.getElementById('rollBtn').disabled = true;
+        const sides = [-3, -2, -1, 1, 2, 3];
+        let flickerCount = 0;
+        const flickerInterval = setInterval(() => {
+            document.getElementById('die1').innerText = (sides[Math.floor(Math.random()*6)] > 0 ? "+" : "") + sides[Math.floor(Math.random()*6)];
+            document.getElementById('die2').innerText = (sides[Math.floor(Math.random()*6)] > 0 ? "+" : "") + sides[Math.floor(Math.random()*6)];
+            flickerCount++;
+            if (flickerCount > 12) { clearInterval(flickerInterval); finalizeRoll(sides); }
+        }, 50);
+    }
+
+    function finalizeRoll(sides) {
+        currentRoll = [sides[Math.floor(Math.random()*6)], sides[Math.floor(Math.random()*6)]];
+        document.getElementById('die1').innerText = (currentRoll[0] > 0 ? "+" : "") + currentRoll[0];
+        document.getElementById('die2').innerText = (currentRoll[1] > 0 ? "+" : "") + currentRoll[1];
+        if (players[currentPlayer].isCpu) handleCpuDecision();
+        else { document.getElementById('addBtn').disabled = false; document.getElementById('multBtn').disabled = false; }
+    }
+
+    function handleCpuDecision() {
+        setTimeout(() => {
+            const sum = currentRoll[0] + currentRoll[1];
+            const prod = currentRoll[0] * currentRoll[1];
+            const getFinal = (p, m) => {
+                let n = Math.max(1, Math.min(100, p + m));
+                return jumps[n] || n;
+            };
+            getFinal(players[currentPlayer].pos, prod) >= getFinal(players[currentPlayer].pos, sum) 
+                ? playerMove('mult') : playerMove('add');
+        }, 800);
+    }
+
+    const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+    async function playerMove(type) {
+        document.getElementById('addBtn').disabled = true;
+        document.getElementById('multBtn').disabled = true;
+        const d1 = currentRoll[0], d2 = currentRoll[1];
+        const symbol = type === 'add' ? "+" : "×";
+        const val = type === 'add' ? (d1 + d2) : (d1 * d2);
+        const p = players[currentPlayer];
+        const initialSquare = p.pos;
+
+        const d1Str = d1 < 0 ? `(${d1})` : d1;
+        const d2Str = d2 < 0 ? `(${d2})` : d2;
+        const mathHtml = `<span style="color:#1f2937">${d1Str} ${symbol} ${d2Str} = ${val}</span>`;
+
+        document.getElementById('status').innerHTML = `${mathHtml}<br>Preparing to move...`;
+        await sleep(1500);
+
+        const stepWord = Math.abs(val) === 1 ? "step" : "steps";
+        if (val === 0) document.getElementById('status').innerHTML = `${mathHtml}<br>0 steps. No movement!`;
+        else if (val > 0) document.getElementById('status').innerHTML = `${mathHtml}<br>${val} ${stepWord} forward!`;
+        else document.getElementById('status').innerHTML = `${mathHtml}<br>${Math.abs(val)} ${stepWord} backward!`;
+        await sleep(1500);
+
+        let targetPos = Math.max(1, Math.min(100, initialSquare + val));
+        if (initialSquare !== targetPos) {
+            const direction = val > 0 ? 1 : -1;
+            const stepsCount = Math.abs(initialSquare - targetPos);
+            for (let i = 0; i < stepsCount; i++) { p.pos += direction; await sleep(250); }
+        } else await sleep(500);
+
+        if (jumps[p.pos]) {
+            const isLadder = jumps[p.pos] > p.pos;
+            document.getElementById('status').innerHTML = `${mathHtml}<br>${isLadder ? "Great! A ladder!" : "Oh no! An adder!"}`;
+            await sleep(1000);
+            p.pos = jumps[p.pos];
+            await sleep(500);
+        }
+
+        document.getElementById('status').innerHTML = `${mathHtml}<br>${initialSquare === p.pos ? 
+            `${p.name} stays at square ${p.pos}.` : 
+            `${p.name} moves from ${initialSquare} to ${p.pos}.`}`;
+
+        if (p.pos === 100) {
+            document.getElementById('winnerText').innerText = p.name + " WINS!";
+            document.getElementById('victory-screen').style.display = "block";
+            return;
+        }
+
+        await sleep(2000);
+        currentPlayer = (currentPlayer + 1) % players.length;
+        document.getElementById('die1').innerText = "?"; document.getElementById('die2').innerText = "?";
+        document.getElementById('rollBtn').disabled = false;
+        updateUI();
+        
+        if (players[currentPlayer].isCpu) {
+            document.getElementById('status').innerText = "Computer's turn...";
+            await sleep(800); rollDice();
+        } else {
+            document.getElementById('status').innerText = "Your Turn! Roll the dice.";
+        }
+    }
+
+    window.onload = () => { generateNameInputs(); initJumpAssets(); draw(); };
+</script>
+</body>
+</html>
